@@ -43,7 +43,7 @@ export function IntelligenceFeed() {
           </div>
         </div>
         <div className="font-mono text-[10px] text-ink/40 font-black uppercase tracking-widest">
-          Active Nodes: 04 // Sync Version 7.4.0
+          Feed Events: {feed.length} // Sync Live
         </div>
       </div>
 

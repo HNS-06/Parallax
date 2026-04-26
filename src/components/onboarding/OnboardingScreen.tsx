@@ -4,6 +4,7 @@ import { Zap, Check, ArrowRight, ShieldCheck, Cpu, AlertCircle } from 'lucide-re
 import { cn } from '../../lib/utils';
 import { useUIStore } from '../../store/useUIStore';
 import { toast } from '../../store/useToastStore';
+import { useSettingsStore } from '../../store/useSettingsStore';
 
 export function OnboardingScreen() {
   const [step, setStep] = useState(1);
@@ -136,9 +137,15 @@ export function OnboardingScreen() {
               <h2 className="font-display text-3xl tracking-tighter uppercase mb-6 text-agent-researcher">// Logic Configuration</h2>
               
               <div className="space-y-4 mb-10">
-                <ConfigRow icon={<Cpu />} label="Agent Concurrency" desc="Run all 4 agents simultaneously" checked />
-                <ConfigRow icon={<ShieldCheck />} label="Logic Validation" desc="Cross-reference conflict detection" checked />
-                <ConfigRow icon={<Zap />} label="High Polling Rate" desc="Optimize for sub-second latency" checked />
+                <ConfigRow icon={<Cpu />} label="Agent Concurrency" desc="Run all 4 agents simultaneously" 
+                  checked={useSettingsStore((s) => s.agentConcurrency)} 
+                  onClick={() => useSettingsStore.getState().setGlobalToggle('agentConcurrency', !useSettingsStore.getState().agentConcurrency)} />
+                <ConfigRow icon={<ShieldCheck />} label="Logic Validation" desc="Cross-reference conflict detection" 
+                  checked={useSettingsStore((s) => s.logicValidation)} 
+                  onClick={() => useSettingsStore.getState().setGlobalToggle('logicValidation', !useSettingsStore.getState().logicValidation)} />
+                <ConfigRow icon={<Zap />} label="High Polling Rate" desc="Optimize for sub-second latency" 
+                  checked={useSettingsStore((s) => s.highPollingRate)} 
+                  onClick={() => useSettingsStore.getState().setGlobalToggle('highPollingRate', !useSettingsStore.getState().highPollingRate)} />
               </div>
 
               <button 
@@ -197,9 +204,9 @@ function StepCircle({ num, active, complete, label }: { num: number, active: boo
   );
 }
 
-function ConfigRow({ icon, label, desc, checked }: { icon: React.ReactNode, label: string, desc: string, checked?: boolean }) {
+function ConfigRow({ icon, label, desc, checked, onClick }: { icon: React.ReactNode, label: string, desc: string, checked?: boolean, onClick?: () => void }) {
   return (
-    <div className="flex items-center gap-4 p-4 border border-ink/5 bg-white/50">
+    <div className="flex items-center gap-4 p-4 border border-ink/5 bg-white/50 cursor-pointer" onClick={onClick}>
       <div className="p-2 border border-ink/10 bg-zinc-50 text-ink/40">
         {icon}
       </div>

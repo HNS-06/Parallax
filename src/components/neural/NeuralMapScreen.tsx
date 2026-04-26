@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useResearchStore } from '../../store/useResearchStore';
 import * as d3 from 'd3';
-import { Network, ZoomIn, ZoomOut, RotateCcw, Info } from 'lucide-react';
+import { Network, ZoomIn, ZoomOut, RotateCcw, Info, Plus, Link as LinkIcon, MousePointer2, Sparkles, Edit2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { AGENTS } from '../../lib/agents';
 import { cn } from '../../lib/utils';
@@ -32,11 +32,105 @@ export function NeuralMapScreen() {
   const [selectedNode, setSelectedNode] = useState<Node | null>(null);
   const [data, setData] = useState<{ nodes: Node[], edges: Edge[] }>({ nodes: [], edges: [] });
 
+  const [connectMode, setConnectMode] = useState(false);
+  const [connectSourceState, setConnectSourceState] = useState<Node | null>(null);
+  
+  const [isEditing, setIsEditing] = useState(false);
+  const [editLabel, setEditLabel] = useState('');
+  const [isExpanding, setIsExpanding] = useState(false);
+
+  useEffect(() => {
+    if (selectedNode) {
+      setEditLabel(selectedNode.label);
+      setIsEditing(false);
+    }
+  }, [selectedNode]);
+  
+  const connectModeRef = useRef(false);
+  const connectSourceRef = useRef<Node | null>(null);
+
+  const toggleConnectMode = () => {
+    connectModeRef.current = !connectModeRef.current;
+    setConnectMode(connectModeRef.current);
+    if (!connectModeRef.current) {
+      connectSourceRef.current = null;
+      setConnectSourceState(null);
+    }
+  };
+
+  const handleAddNode = () => {
+    const newNode: Node = {
+      id: `node-${Date.now()}`,
+      label: `New Concept`,
+      type: 'concept',
+      x: (containerRef.current?.clientWidth || 800) / 2,
+      y: (containerRef.current?.clientHeight || 600) / 2
+    };
+    setData(prev => ({ ...prev, nodes: [...prev.nodes, newNode] }));
+    toast.success('Node created. You can drag it to position.', 'Node Added');
+  };
+
+  const handleRenameSubmit = () => {
+    if (!selectedNode || !editLabel.trim()) return;
+    setData(prev => ({
+      ...prev,
+      nodes: prev.nodes.map(n => n.id === selectedNode.id ? { ...n, label: editLabel } : n)
+    }));
+    setSelectedNode(prev => prev ? { ...prev, label: editLabel } : null);
+    setIsEditing(false);
+    toast.success('Node renamed.', 'Update');
+  };
+
+  const handleExpandNode = async () => {
+    if (!selectedNode) return;
+    setIsExpanding(true);
+    toast.info(`AI is expanding concept: ${selectedNode.label}`, 'Node Expansion');
+    try {
+      const response = await fetch('/api/research/entities', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-groq-key': localStorage.getItem('GROQ_API_KEY') || '' },
+        body: JSON.stringify({ 
+          synthesis: `Expand the concept of "${selectedNode.label}". Extract 2-3 highly specific related entities.`, 
+          allOutputs: [] 
+        }),
+      });
+      const result = await response.json();
+      
+      const newNodes = (result.nodes || []).map((n: any) => ({
+        ...n,
+        id: `node-${Date.now()}-${Math.random().toString(36).substring(7)}`,
+        x: (selectedNode.x || 400) + (Math.random() - 0.5) * 150,
+        y: (selectedNode.y || 300) + (Math.random() - 0.5) * 150
+      }));
+      
+      const newEdges = newNodes.map((n: any) => ({
+        source: selectedNode.id,
+        target: n.id,
+        weight: 1
+      }));
+
+      setData(prev => ({
+        nodes: [...prev.nodes, ...newNodes],
+        edges: [...prev.edges, ...newEdges]
+      }));
+      
+      toast.success(`AI discovered ${newNodes.length} new connections.`, 'Expanded');
+    } catch {
+      toast.error('Failed to expand node via AI.', 'API Error');
+    } finally {
+      setIsExpanding(false);
+    }
+  };
+
   // Fetch entities from AI
   useEffect(() => {
     async function fetchEntities() {
       if (!currentSession?.synthesis) {
-        toast.info('Run a research query first to generate the Neural Map.', 'No Data');
+        toast.info('Workspace is empty. You can manually add nodes.', 'Manual Mode');
+        setData({ 
+          nodes: [{ id: 'manual-root', label: 'Central Concept', type: 'query' }], 
+          edges: [] 
+        });
         return;
       }
       try {
@@ -66,7 +160,7 @@ export function NeuralMapScreen() {
   }, [currentSession]);
 
   useEffect(() => {
-    if (!svgRef.current || !containerRef.current || data.nodes.length === 0) return;
+    if (!svgRef.current || !containerRef.current) return;
 
     const width = containerRef.current.clientWidth;
     const height = containerRef.current.clientHeight;
@@ -110,7 +204,27 @@ export function NeuralMapScreen() {
       .enter().append('g')
       .on('click', (event, d) => {
         event.stopPropagation();
-        setSelectedNode(d);
+        if (connectModeRef.current) {
+          if (!connectSourceRef.current) {
+            connectSourceRef.current = d;
+            setConnectSourceState(d);
+            toast.info(`Select target node to connect to "${d.label}"`, 'Connect Mode');
+          } else {
+            if (connectSourceRef.current.id !== d.id) {
+              const newEdge: Edge = {
+                source: connectSourceRef.current.id,
+                target: d.id,
+                weight: 1
+              };
+              setData(prev => ({ ...prev, edges: [...prev.edges, newEdge] }));
+              toast.success(`Connected "${connectSourceRef.current!.label}" to "${d.label}"`, 'Connected');
+            }
+            connectSourceRef.current = null;
+            setConnectSourceState(null);
+          }
+        } else {
+          setSelectedNode(d);
+        }
       })
       .call(d3.drag<SVGGElement, Node>()
         .on('start', (event, d) => {
@@ -224,6 +338,25 @@ export function NeuralMapScreen() {
 
       {/* Controls */}
       <div className="absolute top-10 right-10 flex flex-col gap-3">
+        {/* Creation Tools */}
+        <div className="bg-white border-2 border-ink shadow-comic-sm flex flex-col p-1">
+          <button 
+            onClick={handleAddNode} 
+            className="p-2 hover:bg-zinc-50 transition-colors border-b border-ink/10 group relative"
+            title="Add Node"
+          >
+            <Plus className="w-4 h-4" />
+          </button>
+          <button 
+            onClick={toggleConnectMode} 
+            className={cn("p-2 transition-colors", connectMode ? "bg-ink text-white" : "hover:bg-zinc-50")}
+            title="Connect Nodes"
+          >
+            {connectMode ? <LinkIcon className="w-4 h-4" /> : <MousePointer2 className="w-4 h-4" />}
+          </button>
+        </div>
+
+        {/* View Tools */}
         <div className="bg-white border-2 border-ink shadow-comic-sm flex flex-col p-1">
           <button onClick={() => handleZoom('in')}  className="p-2 hover:bg-zinc-50 transition-colors border-b border-ink/10"><ZoomIn  className="w-4 h-4" /></button>
           <button onClick={() => handleZoom('out')} className="p-2 hover:bg-zinc-50 transition-colors"><ZoomOut className="w-4 h-4" /></button>
@@ -234,12 +367,25 @@ export function NeuralMapScreen() {
       </div>
 
       {/* Legend */}
-      <div className="absolute bottom-10 left-10 bg-white/80 backdrop-blur-md p-4 border-2 border-ink shadow-comic-sm">
-        <div className="flex gap-6">
-          <LegendItem label="Concept" color="#fff" shape="circle" />
-          <LegendItem label="Conflict" color="#EF4444" shape="hexagon" />
-          <LegendItem label="Source" color="#fafafa" shape="diamond" />
-          <LegendItem label="Query" color="#FFD60A" shape="circle" />
+      <div className="absolute bottom-10 left-10 flex flex-col gap-4 pointer-events-none">
+        {connectMode && (
+          <div className="bg-ink text-white p-3 border-2 border-white shadow-comic-sm flex items-center gap-3">
+            <LinkIcon className="w-4 h-4 animate-pulse" />
+            <div>
+              <p className="font-display text-[10px] tracking-widest uppercase mb-0.5">Connect Mode Active</p>
+              <p className="font-mono text-[8px] text-white/60 uppercase">
+                {connectSourceState ? `Select target for: ${connectSourceState.label}` : 'Click a node to start connection'}
+              </p>
+            </div>
+          </div>
+        )}
+        <div className="bg-white/80 backdrop-blur-md p-4 border-2 border-ink shadow-comic-sm pointer-events-auto">
+          <div className="flex gap-6">
+            <LegendItem label="Concept" color="#fff" shape="circle" />
+            <LegendItem label="Conflict" color="#EF4444" shape="hexagon" />
+            <LegendItem label="Source" color="#fafafa" shape="diamond" />
+            <LegendItem label="Query" color="#FFD60A" shape="circle" />
+          </div>
         </div>
       </div>
 
@@ -270,9 +416,27 @@ export function NeuralMapScreen() {
                 )}
               </div>
               
-              <h3 className="font-display text-2xl tracking-tighter uppercase mb-4 leading-none">
-                {selectedNode.label}
-              </h3>
+              {isEditing ? (
+                <div className="flex gap-2 mb-4">
+                  <input 
+                    autoFocus
+                    value={editLabel}
+                    onChange={(e) => setEditLabel(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && handleRenameSubmit()}
+                    className="w-full bg-zinc-50 border-2 border-ink p-2 font-display text-lg tracking-tighter uppercase focus:outline-none"
+                  />
+                  <button onClick={handleRenameSubmit} className="px-3 bg-ink text-white font-display text-[10px] tracking-widest uppercase border-2 border-ink shadow-comic-sm hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none transition-all">Save</button>
+                </div>
+              ) : (
+                <h3 
+                  onClick={() => setIsEditing(true)}
+                  className="font-display text-2xl tracking-tighter uppercase mb-4 leading-none cursor-text hover:bg-zinc-50 p-1 -ml-1 rounded-sm transition-colors group flex items-center gap-2"
+                  title="Click to rename"
+                >
+                  {selectedNode.label}
+                  <Edit2 className="w-4 h-4 text-ink/20 group-hover:text-ink/60" />
+                </h3>
+              )}
               
               <p className="font-body text-sm text-ink/60 leading-relaxed mb-6 italic">
                 {selectedNode.type === 'conflict' 
@@ -281,10 +445,19 @@ export function NeuralMapScreen() {
               </p>
 
               <div className="flex gap-3">
-                <button className="flex-1 py-2 bg-ink text-white font-display text-[9px] tracking-widest uppercase hover:bg-zinc-800 transition-all">
-                  Inspect Source
+                <button 
+                  onClick={handleExpandNode}
+                  disabled={isExpanding}
+                  className="flex-1 py-2 bg-ink text-white font-display text-[9px] tracking-widest uppercase hover:bg-zinc-800 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                >
+                  {isExpanding ? (
+                    <RotateCcw className="w-3 h-3 animate-spin" />
+                  ) : (
+                    <Sparkles className="w-3 h-3" />
+                  )}
+                  {isExpanding ? 'Expanding...' : 'Expand with AI'}
                 </button>
-                <button className="p-2 border-2 border-ink hover:bg-zinc-50 transition-all">
+                <button className="p-2 border-2 border-ink hover:bg-zinc-50 transition-all" title="Source Data">
                   <Info className="w-4 h-4" />
                 </button>
               </div>

@@ -77,12 +77,7 @@ export function DeepDiveScreen({ agentId: initialAgentId }: { agentId: string })
     const urls = text.match(urlRegex) || [];
     const unique = [...new Set(urls)].slice(0, 3);
     if (unique.length) return unique.map((url, i) => ({ label: `Source ${i + 1}`, url, domain: new URL(url).hostname }));
-    // Fallback: synthetic placeholders based on agent role
-    return [
-      { label: 'Primary Research Cluster', url: '#', domain: `${agent.id}.intel-node.net` },
-      { label: 'Cross-Reference Matrix',   url: '#', domain: `verify.parallax-grid.ai` },
-      { label: 'Synthesis Layer',          url: '#', domain: `synth.multi-agent.io` },
-    ];
+    return [];
   })();
 
   return (
@@ -177,31 +172,31 @@ export function DeepDiveScreen({ agentId: initialAgentId }: { agentId: string })
             // Intelligence Sources
           </h3>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {extractedSources.map((src, i) => (
-              <div key={i} className="p-6 border-2 border-ink bg-white shadow-comic-sm hover:translate-y-[-2px] transition-all group">
-                <div className="flex justify-between items-start mb-4">
-                  <div className="px-2 py-1 bg-ink text-white font-mono text-[8px] font-black uppercase tracking-widest">SOURCE 0{i + 1}</div>
-                  {src.url !== '#' ? (
+            {extractedSources.length === 0 ? (
+              <p className="font-body text-sm text-ink/30 italic">No external sources cited.</p>
+            ) : (
+              extractedSources.map((src, i) => (
+                <div key={i} className="p-6 border-2 border-ink bg-white shadow-comic-sm hover:translate-y-[-2px] transition-all group">
+                  <div className="flex justify-between items-start mb-4">
+                    <div className="px-2 py-1 bg-ink text-white font-mono text-[8px] font-black uppercase tracking-widest">SOURCE 0{i + 1}</div>
                     <a href={src.url} target="_blank" rel="noreferrer">
                       <ExternalLink className="w-4 h-4 text-ink/10 group-hover:text-ink transition-colors" />
                     </a>
-                  ) : (
-                    <ExternalLink className="w-4 h-4 text-ink/10" />
-                  )}
-                </div>
-                <h4 className="font-display text-sm tracking-tighter uppercase mb-1">{src.label}</h4>
-                <p className="font-mono text-[10px] text-ink/40 mb-4 truncate">{src.url !== '#' ? src.url : src.domain}</p>
-                <div className="space-y-1">
-                  <div className="flex justify-between text-[8px] font-mono font-black text-ink/30 uppercase">
-                    <span>Relevance</span>
-                    <span>{88 + i * 4}%</span>
                   </div>
-                  <div className="h-1 bg-zinc-100 border border-ink/5 overflow-hidden">
-                    <div className="h-full" style={{ width: `${88 + i * 4}%`, backgroundColor: agent.color }} />
+                  <h4 className="font-display text-sm tracking-tighter uppercase mb-1">{src.label}</h4>
+                  <p className="font-mono text-[10px] text-ink/40 mb-4 truncate">{src.url}</p>
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-[8px] font-mono font-black text-ink/30 uppercase">
+                      <span>Relevance</span>
+                      <span>{88 + i * 4}%</span>
+                    </div>
+                    <div className="h-1 bg-zinc-100 border border-ink/5 overflow-hidden">
+                      <div className="h-full" style={{ width: `${88 + i * 4}%`, backgroundColor: agent.color }} />
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </section>
       </main>

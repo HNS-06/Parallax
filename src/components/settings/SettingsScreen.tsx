@@ -8,6 +8,7 @@ import { cn } from '../../lib/utils';
 import { Shield, Brain, Eye, Zap, Save, RefreshCw, Key, Database, Palette, AlertCircle, Check, Download, Trash2, AlertTriangle } from 'lucide-react';
 import { toast } from '../../store/useToastStore';
 import { exportToMarkdown } from '../../lib/export';
+import { useSettingsStore } from '../../store/useSettingsStore';
 
 export function SettingsScreen() {
   const [activeTab, setActiveTab] = useState<'agent' | 'api' | 'appearance' | 'export' | 'danger'>('agent');
@@ -174,7 +175,9 @@ export function SettingsScreen() {
           )}
 
           {/* ── APPEARANCE ── */}
-          {activeTab === 'appearance' && (
+          {activeTab === 'appearance' && (() => {
+            const { microAnimations, feedAutoScroll, halftoneBackground, setGlobalToggle } = useSettingsStore();
+            return (
             <div className="space-y-12">
               <h3 className="font-display text-xl tracking-widest uppercase text-ink/40">// Display Preferences</h3>
               <InkCard className="p-8 space-y-8">
@@ -218,13 +221,14 @@ export function SettingsScreen() {
 
                 <div className="space-y-4">
                   <label className="font-mono text-[10px] font-black uppercase text-ink/40 tracking-widest block">Animations</label>
-                  <ToggleRow label="Enable micro-animations" checked />
-                  <ToggleRow label="Feed auto-scroll"        checked />
-                  <ToggleRow label="Halftone background"     checked />
+                  <ToggleRow label="Enable micro-animations" checked={microAnimations} onChange={(v) => setGlobalToggle('microAnimations', v)} />
+                  <ToggleRow label="Feed auto-scroll"        checked={feedAutoScroll} onChange={(v) => setGlobalToggle('feedAutoScroll', v)} />
+                  <ToggleRow label="Halftone background"     checked={halftoneBackground} onChange={(v) => setGlobalToggle('halftoneBackground', v)} />
                 </div>
               </InkCard>
             </div>
-          )}
+            );
+          })()}
 
           {/* ── EXPORT ── */}
           {activeTab === 'export' && (
@@ -354,7 +358,12 @@ function SettingsTabItem({ icon, label, active, onClick }: { icon: React.ReactNo
 }
 
 function AgentSettingsSection({ agent }: { agent: any }) {
-  const [tokens, setTokens] = useState(agent.maxTokens ?? 1024);
+  const { agentsEnabled, autoFactCheck, showReasoningChain, maxTokens, setAgentToggle, setAgentTokens } = useSettingsStore();
+
+  const isEnabled = agentsEnabled[agent.id] ?? true;
+  const isAutoFactCheck = autoFactCheck[agent.id] ?? true;
+  const isShowReasoning = showReasoningChain[agent.id] ?? true;
+  const currentTokens = maxTokens[agent.id] ?? 1024;
 
   return (
     <div className="space-y-6">
@@ -368,24 +377,24 @@ function AgentSettingsSection({ agent }: { agent: any }) {
       <InkCard className="p-8">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
           <div className="space-y-6">
-            <ToggleRow label="Enable Agent"         checked />
-            <ToggleRow label="Auto Fact-Check"      checked={agent.id === 'researcher'} />
-            <ToggleRow label="Show Reasoning Chain" checked />
+            <ToggleRow label="Enable Agent"         checked={isEnabled} onChange={(v) => setAgentToggle(agent.id, 'agentsEnabled', v)} />
+            <ToggleRow label="Auto Fact-Check"      checked={isAutoFactCheck} onChange={(v) => setAgentToggle(agent.id, 'autoFactCheck', v)} />
+            <ToggleRow label="Show Reasoning Chain" checked={isShowReasoning} onChange={(v) => setAgentToggle(agent.id, 'showReasoningChain', v)} />
           </div>
 
           <div className="space-y-8">
             <div className="space-y-4">
               <div className="flex justify-between font-mono text-[10px] font-black uppercase text-ink/40">
                 <span>Max Token Budget</span>
-                <span>{tokens} tokens</span>
+                <span>{currentTokens} tokens</span>
               </div>
               <input
                 type="range"
                 min="256"
                 max="4096"
                 step="256"
-                value={tokens}
-                onChange={(e) => setTokens(parseInt(e.target.value))}
+                value={currentTokens}
+                onChange={(e) => setAgentTokens(agent.id, parseInt(e.target.value))}
                 className="w-full h-2 bg-zinc-100 rounded-lg appearance-none cursor-pointer accent-ink"
               />
             </div>
@@ -406,21 +415,19 @@ function AgentSettingsSection({ agent }: { agent: any }) {
   );
 }
 
-function ToggleRow({ label, checked }: { label: string; checked?: boolean }) {
-  const [localChecked, setLocalChecked] = useState(checked);
-
+function ToggleRow({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <div className="flex items-center justify-between">
       <span className="font-display text-xs tracking-widest uppercase text-ink/60">{label}</span>
       <button
-        onClick={() => setLocalChecked(!localChecked)}
+        onClick={() => onChange(!checked)}
         className={cn(
           'w-12 h-6 border-2 border-ink rounded-full relative transition-all duration-300',
-          localChecked ? 'bg-agent-researcher' : 'bg-zinc-100'
+          checked ? 'bg-agent-researcher' : 'bg-zinc-100'
         )}
       >
         <motion.div
-          animate={{ x: localChecked ? 24 : 0 }}
+          animate={{ x: checked ? 24 : 0 }}
           className="absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-ink border border-ink"
         />
       </button>

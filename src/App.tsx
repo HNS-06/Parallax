@@ -86,8 +86,6 @@ function App() {
           />
         )}
       </AnimatePresence>
-
-      <ToastContainer />
     </>
   );
 }

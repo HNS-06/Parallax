@@ -1,3 +1,4 @@
+import "dotenv/config";
 import express from "express";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -28,49 +29,7 @@ async function startServer() {
 
   // API Routes
   
-  // 1. Streaming Agent Research
-  app.post("/api/research/:agentId", async (req, res) => {
-    const { agentId } = req.params;
-    const { query, depth } = req.body;
-    const agent = AGENTS[agentId];
-    const groqClient = getGroqClient(req);
-
-    if (!agent) {
-      return res.status(404).send("Agent not found");
-    }
-
-    const tokenBudgets = {
-      quick: agent.maxTokens * 0.5,
-      deep: agent.maxTokens * 1.0,
-      exhaustive: Math.min(agent.maxTokens * 1.5, 4096),
-    };
-
-    const maxTokens = Math.round(tokenBudgets[depth as keyof typeof tokenBudgets] || agent.maxTokens);
-
-    try {
-      const stream = await groqClient.chat.completions.create({
-        messages: [
-          { role: "system", content: agent.prompt },
-          { role: "user", content: `RESEARCH TOPIC: ${query}` },
-        ],
-        model: "llama-3.3-70b-versatile",
-        max_tokens: maxTokens,
-        stream: true,
-      });
-
-      res.setHeader("Content-Type", "text/plain; charset=utf-8");
-      res.setHeader("Transfer-Encoding", "chunked");
-
-      for await (const chunk of stream) {
-        const content = chunk.choices[0]?.delta?.content || "";
-        res.write(content);
-      }
-      res.end();
-    } catch (error) {
-      console.error("Groq Error:", error);
-      res.status(500).send("Intelligence extraction failed");
-    }
-  });
+  // Agent Research is moved below so it doesn't catch specific paths like 'entities'
 
   // 2. Synthesis
   app.post("/api/research/synthesize", async (req, res) => {
@@ -179,14 +138,67 @@ async function startServer() {
     }
   });
 
+  // 1. Streaming Agent Research (Moved to bottom to avoid catching specific routes like 'entities')
+  app.post("/api/research/:agentId", async (req, res) => {
+    const { agentId } = req.params;
+    const { query, depth } = req.body;
+    const agent = AGENTS[agentId];
+    const groqClient = getGroqClient(req);
+
+    if (!agent) {
+      return res.status(404).send("Agent not found");
+    }
+
+    const tokenBudgets = {
+      quick: agent.maxTokens * 0.5,
+      deep: agent.maxTokens * 1.0,
+      exhaustive: Math.min(agent.maxTokens * 1.5, 4096),
+    };
+
+    const maxTokens = Math.round(tokenBudgets[depth as keyof typeof tokenBudgets] || agent.maxTokens);
+
+    try {
+      const stream = await groqClient.chat.completions.create({
+        messages: [
+          { role: "system", content: agent.prompt },
+          { role: "user", content: `RESEARCH TOPIC: ${query}` },
+        ],
+        model: "llama-3.3-70b-versatile",
+        max_tokens: maxTokens,
+        stream: true,
+      });
+
+      res.setHeader("Content-Type", "text/plain; charset=utf-8");
+      res.setHeader("Transfer-Encoding", "chunked");
+
+      for await (const chunk of stream) {
+        const content = chunk.choices[0]?.delta?.content || "";
+        res.write(content);
+      }
+      res.end();
+    } catch (error) {
+      console.error("Groq Error:", error);
+      res.status(500).send("Intelligence extraction failed");
+    }
+  });
+
   // Vite middleware for development
+  let serverApp;
   if (process.env.NODE_ENV !== "production") {
+    // Import http here to avoid top-level issues
+    const http = await import('http');
+    serverApp = http.createServer(app);
+    
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: { 
+        middlewareMode: true,
+        hmr: { server: serverApp }
+      },
       appType: "spa",
     });
     app.use(vite.middlewares);
   } else {
+    serverApp = app;
     const distPath = path.join(process.cwd(), 'dist');
     app.use(express.static(distPath));
     app.get('*', (req, res) => {
@@ -194,7 +206,7 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, "0.0.0.0", () => {
+  serverApp.listen(PORT, "0.0.0.0", () => {
     console.log(`Server running on http://localhost:${PORT}`);
   });
 }

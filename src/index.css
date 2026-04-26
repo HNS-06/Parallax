@@ -1,0 +1,48 @@
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #0D0D0D;
+  --color-canvas: #F9F7F2;
+  
+  --color-agent-researcher: #FFD60A;
+  --color-agent-devil: #FF4D6D;
+  --color-agent-factcheck: #00F5D4;
+  --color-agent-synthesizer: #BF5AF2;
+
+  --shadow-comic: 4px 4px 0px #0D0D0D;
+  --shadow-comic-lg: 6px 6px 0px #0D0D0D;
+  --shadow-comic-sm: 2px 2px 0px #0D0D0D;
+  --shadow-comic-inset: inset 2px 2px 0px #0D0D0D;
+
+  --border-width-comic: 2px;
+  --border-width-comic-lg: 4px;
+
+  --font-display: "Bebas Neue", sans-serif;
+  --font-body: "Inter", sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+}
+
+@layer base {
+  html, body, #root {
+    @apply h-full overflow-hidden;
+  }
+  
+  body {
+    @apply bg-canvas text-ink font-body selection:bg-agent-researcher selection:text-ink;
+    background-image: radial-gradient(#0D0D0D 1px, transparent 1px);
+    background-size: 20px 20px;
+    background-attachment: fixed;
+    border: 8px solid #0D0D0D;
+    box-sizing: border-box;
+  }
+
+  body::before {
+    content: "";
+    @apply fixed inset-0 pointer-events-none opacity-[0.04] z-[-1];
+    background-image: radial-gradient(#0D0D0D 1px, transparent 1px);
+    background-size: 20px 20px;
+  }
+}
+
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
